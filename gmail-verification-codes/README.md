@@ -69,6 +69,17 @@ gmail-verification-codes/
 - 未发布到商店的扩展 ID 由本地路径决定：**移动/重命名插件目录后，扩展 ID 会变化**，需要重新创建/修改 OAuth Client ID。
 - 仅申请了 `gmail.readonly` 只读权限，插件无法修改、删除任何邮件。
 
+## 常见问题
+
+### 点击「登录 Gmail」报 `Error 400: redirect_uri_mismatch`
+
+说明授权请求中的重定向地址和 Google Cloud 客户端注册的不一致。对照设置页显示的「扩展 ID / 授权重定向 URI」检查：
+
+1. 客户端应用类型必须是 **Chrome 扩展程序**（不是 Web 应用）；
+2. 「商品 ID（Item ID）」必须与设置页显示的扩展 ID 逐字符一致；
+3. 若客户端已建成 Web 应用类型，可把 `https://<扩展ID>.chromiumapp.org/` 手动加入该客户端的授权重定向 URI，或直接删除重建为 Chrome 扩展程序类型；
+4. 控制台修改后通常需要几分钟生效。
+
 ## 开发与测试
 
 ```bash

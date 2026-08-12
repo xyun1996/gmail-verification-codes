@@ -1,5 +1,6 @@
 const els = {
   extId: document.getElementById('extId'),
+  redirectUri: document.getElementById('redirectUri'),
   clientId: document.getElementById('clientId'),
   searchDays: document.getElementById('searchDays'),
   maxItems: document.getElementById('maxItems'),
@@ -31,6 +32,7 @@ async function load() {
   };
   const s = { ...defaults, ...(settings || {}) };
   els.extId.textContent = chrome.runtime.id;
+  els.redirectUri.textContent = chrome.identity.getRedirectURL();
   els.clientId.value = s.clientId;
   els.searchDays.value = String(s.searchDays);
   els.maxItems.value = String(s.maxItems);
