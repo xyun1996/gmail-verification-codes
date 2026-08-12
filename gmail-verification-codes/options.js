@@ -2,6 +2,7 @@ const els = {
   extId: document.getElementById('extId'),
   redirectUri: document.getElementById('redirectUri'),
   clientId: document.getElementById('clientId'),
+  storedId: document.getElementById('storedId'),
   searchDays: document.getElementById('searchDays'),
   maxItems: document.getElementById('maxItems'),
   refreshMinutes: document.getElementById('refreshMinutes'),
@@ -34,6 +35,9 @@ async function load() {
   els.extId.textContent = chrome.runtime.id;
   els.redirectUri.textContent = chrome.identity.getRedirectURL();
   els.clientId.value = s.clientId;
+  els.storedId.textContent = s.clientId
+    ? `存储中已保存的 Client ID：${s.clientId}`
+    : '存储中已保存的 Client ID：（未配置）';
   els.searchDays.value = String(s.searchDays);
   els.maxItems.value = String(s.maxItems);
   els.refreshMinutes.value = String(s.refreshMinutes);
