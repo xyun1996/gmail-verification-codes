@@ -2,10 +2,18 @@
   "manifest_version": 3,
   "name": "Gmail 验证码助手",
   "short_name": "Gmail Codes",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "在插件弹窗中展示最近的 Gmail 验证码，一键复制。",
-  "permissions": ["identity", "storage", "alarms", "clipboardWrite"],
-  "host_permissions": ["https://www.googleapis.com/*", "https://oauth2.googleapis.com/*"],
+  "permissions": [
+    "identity",
+    "storage",
+    "alarms",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://www.googleapis.com/*",
+    "https://oauth2.googleapis.com/*"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
