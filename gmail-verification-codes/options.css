@@ -1,0 +1,164 @@
+:root {
+  --blue: #1a73e8;
+  --text: #202124;
+  --text-dim: #5f6368;
+  --border: #dadce0;
+  --bg-soft: #f6f8fa;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  color: var(--text);
+  background: #fff;
+  margin: 0;
+  padding: 24px;
+}
+
+.container {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+h1 {
+  font-size: 20px;
+  margin: 0 0 20px;
+}
+
+h2 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+
+section {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: var(--bg-soft);
+}
+
+.hint {
+  color: var(--text-dim);
+  font-size: 12.5px;
+  line-height: 1.7;
+  margin: 0 0 10px;
+}
+
+.ext-id {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-family: Consolas, monospace;
+  font-size: 13px;
+  margin: 0 0 12px;
+  user-select: all;
+}
+
+label {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+input[type='text'],
+select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+  background: #fff;
+}
+
+input[type='text']:focus,
+select:focus {
+  outline: 2px solid rgba(26, 115, 232, 0.3);
+  border-color: var(--blue);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.checkbox input {
+  width: auto;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 13px;
+  cursor: pointer;
+  background: var(--blue);
+  color: #fff;
+}
+
+.btn:hover {
+  filter: brightness(1.08);
+}
+
+.btn.secondary {
+  background: #e8f0fe;
+  color: var(--blue);
+}
+
+.btn.ghost {
+  background: #fff;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+
+.status {
+  font-size: 12.5px;
+  margin: 10px 0 0;
+  min-height: 18px;
+}
+
+.status.ok {
+  color: #188038;
+}
+
+.status.err {
+  color: #d93025;
+}
+
+.steps {
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 2;
+  margin: 0 0 10px;
+}
+
+a {
+  color: var(--blue);
+}
+
+code {
+  background: #eef1f4;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 12px;
+}

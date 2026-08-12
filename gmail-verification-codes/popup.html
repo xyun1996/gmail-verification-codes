@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="icons/icon32.png" alt="" width="22" height="22" />
+        <span>Gmail 验证码</span>
+        <span id="countBadge" class="badge hidden"></span>
+      </div>
+      <div class="actions">
+        <button id="refreshBtn" class="icon-btn" title="刷新">&#10227;</button>
+        <button id="optionsBtn" class="icon-btn" title="设置">&#9881;</button>
+      </div>
+    </header>
+
+    <main id="list"></main>
+    <footer id="footer"></footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

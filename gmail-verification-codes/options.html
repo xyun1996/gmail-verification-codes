@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="container">
+      <h1>Gmail 验证码助手设置</h1>
+
+      <section>
+        <h2>1. OAuth 配置</h2>
+        <p class="hint">
+          在 <a href="https://console.cloud.google.com" target="_blank">Google Cloud Console</a>
+          创建 OAuth Client ID（类型选择 <b>Chrome 扩展程序</b>），授权重定向 URI 会自动设置为
+          <code>https://{{扩展ID}}.chromiumapp.org/</code>。本插件扩展 ID 为：
+        </p>
+        <p class="ext-id" id="extId"></p>
+        <label>
+          OAuth Client ID
+          <input type="text" id="clientId" placeholder="xxxxxxxx.apps.googleusercontent.com" />
+        </label>
+        <div class="row">
+          <button class="btn" id="saveBtn">保存设置</button>
+          <button class="btn secondary" id="signInBtn">登录 Gmail</button>
+          <button class="btn ghost" id="signOutBtn">退出登录</button>
+        </div>
+        <p class="status" id="status"></p>
+      </section>
+
+      <section>
+        <h2>2. 展示与刷新</h2>
+        <div class="grid">
+          <label>
+            搜索最近
+            <select id="searchDays">
+              <option value="1">1 天</option>
+              <option value="3">3 天</option>
+              <option value="7">7 天</option>
+              <option value="14">14 天</option>
+              <option value="30">30 天</option>
+            </select>
+          </label>
+          <label>
+            最多展示
+            <select id="maxItems">
+              <option value="5">5 封</option>
+              <option value="10">10 封</option>
+              <option value="15">15 封</option>
+              <option value="20">20 封</option>
+            </select>
+          </label>
+          <label>
+            自动刷新
+            <select id="refreshMinutes">
+              <option value="0">关闭</option>
+              <option value="1">每 1 分钟</option>
+              <option value="5">每 5 分钟</option>
+              <option value="15">每 15 分钟</option>
+              <option value="30">每 30 分钟</option>
+            </select>
+          </label>
+        </div>
+        <label class="checkbox">
+          <input type="checkbox" id="demoMode" />
+          未配置 Client ID 时展示演示数据
+        </label>
+      </section>
+
+      <section>
+        <h2>3. 使用说明</h2>
+        <ol class="steps">
+          <li>在 Google Cloud Console 启用 <b>Gmail API</b>（API 和服务 → 启用 API 和服务）。</li>
+          <li>创建 OAuth 同意屏幕（External，把账号加为测试用户）。</li>
+          <li>创建 OAuth 客户端 ID，类型选 <b>Chrome 扩展程序</b>，填入上面的扩展 ID。</li>
+          <li>把 Client ID 粘贴到本页并保存，然后点击「登录 Gmail」授权。</li>
+          <li>点击工具栏插件图标即可查看最近的验证码。</li>
+        </ol>
+        <p class="hint">
+          注意：未发布到 Chrome 应用商店的扩展 ID 由本地路径决定，移动/重命名文件夹后需重新配置
+          Client ID。
+        </p>
+      </section>
+    </div>
+    <script src="options.js"></script>
+  </body>
+</html>

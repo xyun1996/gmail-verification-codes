@@ -1,0 +1,71 @@
+const els = {
+  extId: document.getElementById('extId'),
+  clientId: document.getElementById('clientId'),
+  searchDays: document.getElementById('searchDays'),
+  maxItems: document.getElementById('maxItems'),
+  refreshMinutes: document.getElementById('refreshMinutes'),
+  demoMode: document.getElementById('demoMode'),
+  saveBtn: document.getElementById('saveBtn'),
+  signInBtn: document.getElementById('signInBtn'),
+  signOutBtn: document.getElementById('signOutBtn'),
+  status: document.getElementById('status'),
+};
+
+function setStatus(text, ok) {
+  els.status.textContent = text;
+  els.status.className = 'status' + (ok ? ' ok' : text ? ' err' : '');
+}
+
+function send(type) {
+  return chrome.runtime.sendMessage({ type });
+}
+
+async function load() {
+  const { settings } = await chrome.storage.local.get('settings');
+  const defaults = {
+    clientId: '',
+    searchDays: 7,
+    maxItems: 15,
+    refreshMinutes: 5,
+    demoMode: true,
+  };
+  const s = { ...defaults, ...(settings || {}) };
+  els.extId.textContent = chrome.runtime.id;
+  els.clientId.value = s.clientId;
+  els.searchDays.value = String(s.searchDays);
+  els.maxItems.value = String(s.maxItems);
+  els.refreshMinutes.value = String(s.refreshMinutes);
+  els.demoMode.checked = Boolean(s.demoMode);
+}
+
+async function save() {
+  const patch = {
+    clientId: els.clientId.value.trim(),
+    searchDays: Number(els.searchDays.value),
+    maxItems: Number(els.maxItems.value),
+    refreshMinutes: Number(els.refreshMinutes.value),
+    demoMode: els.demoMode.checked,
+  };
+  await chrome.storage.local.set({ settings: patch });
+  const s = await send('settingsChanged');
+  setStatus(s?.error ? `保存失败：${s.error}` : '设置已保存，正在刷新…', !s?.error);
+}
+
+els.saveBtn.addEventListener('click', save);
+
+els.signInBtn.addEventListener('click', async () => {
+  setStatus('正在打开 Google 授权页面…');
+  try {
+    const s = await send('signIn');
+    setStatus(s?.error ? `登录失败：${s.error}` : '登录成功，已开始拉取验证码', !s?.error);
+  } catch (e) {
+    setStatus(`登录失败：${e.message}`);
+  }
+});
+
+els.signOutBtn.addEventListener('click', async () => {
+  await send('signOut');
+  setStatus('已退出登录');
+});
+
+load();
