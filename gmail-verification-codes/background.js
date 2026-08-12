@@ -58,7 +58,12 @@ async function getToken(interactive) {
     });
     return token;
   } catch (e) {
-    if (interactive) throw e;
+    if (interactive) {
+      // 附带诊断信息，方便排查 redirect_uri_mismatch 等问题
+      throw new Error(
+        `授权失败：${e.message}（发送的 redirect_uri=${chrome.identity.getRedirectURL()}，client_id=${settings.clientId}）`,
+      );
+    }
     return null; // 非交互式授权失败（如 token 过期），不打扰用户
   }
 }
