@@ -7,7 +7,7 @@
 export const DEFAULTS = {
   clientId: '', // Google Cloud OAuth Client ID
   clientSecret: '', // 可选：填入后支持 refresh_token 自动续期
-  searchDays: 7, // 搜索最近 N 天的邮件
+  searchWindow: 72, // 搜索最近 N 小时内的邮件（72=3天 / 24=1天 / 5=5小时 / 1=1小时）
   maxItems: 15, // 最多展示多少封包含验证码的邮件
   refreshMinutes: 5, // 自动刷新间隔，0 表示关闭
   demoMode: false, // 未配置 Client ID 时展示演示数据
@@ -30,5 +30,10 @@ export function emptyCache(error = null) {
 
 export async function getSettings() {
   const { settings } = await chrome.storage.local.get('settings');
-  return { ...DEFAULTS, ...(settings || {}) };
+  const merged = { ...DEFAULTS, ...(settings || {}) };
+  // 迁移旧版本（searchDays，单位天）→ searchWindow（单位小时）
+  if (merged.searchWindow == null && merged.searchDays != null) {
+    merged.searchWindow = merged.searchDays * 24;
+  }
+  return merged;
 }

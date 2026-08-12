@@ -98,7 +98,7 @@ async function refresh() {
   }
 
   try {
-    const query = `newer_than:${settings.searchDays}d -in:spam -in:trash`;
+    const query = `newer_than:${settings.searchWindow}h -in:spam -in:trash`;
     const list = await gmailFetch(
       token,
       `/messages?q=${encodeURIComponent(query)}&maxResults=${settings.maxItems * 2}`,

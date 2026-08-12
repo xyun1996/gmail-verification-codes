@@ -102,7 +102,7 @@ async function main() {
 
   const vals = await options.eval(
     `({
-      d: document.getElementById('searchDays').value,
+      d: document.getElementById('searchWindow').value,
       m: document.getElementById('maxItems').value,
       r: document.getElementById('refreshMinutes').value,
       demo: document.getElementById('demoMode').checked,
@@ -110,8 +110,8 @@ async function main() {
     })`,
   );
   record(
-    '设置默认值 (7天/15封/5分钟/演示关/有Secret栏)',
-    JSON.stringify(vals) === JSON.stringify({ d: '7', m: '15', r: '5', demo: false, secret: true }),
+    '设置默认值 (3天/15封/5分钟/演示关/有Secret栏)',
+    JSON.stringify(vals) === JSON.stringify({ d: '72', m: '15', r: '5', demo: false, secret: true }),
     JSON.stringify(vals),
   );
   await options.shot('options', ART);

@@ -19,6 +19,12 @@ function relativeTime(ts) {
   return new Date(ts).toLocaleDateString('zh-CN');
 }
 
+function windowLabel(hours) {
+  const h = Number(hours) || 72;
+  if (h >= 24 && h % 24 === 0) return `${h / 24} 天`;
+  return `${h} 小时`;
+}
+
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({
     '&': '&amp;',
@@ -74,7 +80,7 @@ function render(state) {
   } else if (!state.items.length) {
     banner(`
       <div class="title">最近没有找到验证码</div>
-      <p>近 ${state.settings.searchDays} 天内没有识别到<br/>包含验证码的邮件。</p>
+      <p>近 ${windowLabel(state.settings.searchWindow)}内没有识别到<br/>包含验证码的邮件。</p>
     `);
   } else {
     const demoTag = state.demo ? '<div class="demo-tag">演示数据（未配置 Client ID）</div>' : '';

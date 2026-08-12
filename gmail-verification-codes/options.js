@@ -7,7 +7,7 @@ const els = {
   clientId: document.getElementById('clientId'),
   clientSecret: document.getElementById('clientSecret'),
   storedId: document.getElementById('storedId'),
-  searchDays: document.getElementById('searchDays'),
+  searchWindow: document.getElementById('searchWindow'),
   maxItems: document.getElementById('maxItems'),
   refreshMinutes: document.getElementById('refreshMinutes'),
   demoMode: document.getElementById('demoMode'),
@@ -25,6 +25,8 @@ function setStatus(text, ok) {
 async function load() {
   const { settings } = await chrome.storage.local.get('settings');
   const s = { ...DEFAULTS, ...(settings || {}) };
+  // 旧版本迁移兜底：searchDays → searchWindow
+  if (s.searchWindow == null && s.searchDays != null) s.searchWindow = s.searchDays * 24;
   els.extId.textContent = chrome.runtime.id;
   els.redirectUri.textContent = chrome.identity.getRedirectURL();
   els.clientId.value = s.clientId;
@@ -32,7 +34,9 @@ async function load() {
   els.storedId.textContent = s.clientId
     ? `存储中已保存的 Client ID：${s.clientId}`
     : '存储中已保存的 Client ID：（未配置）';
-  els.searchDays.value = String(s.searchDays);
+  // 值不在选项列表时回退到默认（3 天）
+  const validWindows = ['72', '24', '5', '1'];
+  els.searchWindow.value = validWindows.includes(String(s.searchWindow)) ? String(s.searchWindow) : '72';
   els.maxItems.value = String(s.maxItems);
   els.refreshMinutes.value = String(s.refreshMinutes);
   els.demoMode.checked = Boolean(s.demoMode);
@@ -42,7 +46,7 @@ async function save() {
   const patch = {
     clientId: els.clientId.value.trim(),
     clientSecret: els.clientSecret.value.trim(),
-    searchDays: Number(els.searchDays.value),
+    searchWindow: Number(els.searchWindow.value),
     maxItems: Number(els.maxItems.value),
     refreshMinutes: Number(els.refreshMinutes.value),
     demoMode: els.demoMode.checked,
