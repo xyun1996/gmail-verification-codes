@@ -9,15 +9,20 @@
 - 支持中英文关键词（verification code / OTP / 验证码 / 动态密码 等）
 - 弹窗展示发件人、时间、验证码上下文，点击「复制」一键复制
 - 工具栏角标显示当前验证码总数，支持定时自动刷新（默认 5 分钟）
-- 未配置 Client ID 时自动展示演示数据，方便先预览界面
+- 未配置 Client ID 时可手动开启演示数据预览界面（默认关闭）
+- 配置 Client Secret 后支持 token 自动续期（授权码 + PKCE），无需每小时重新授权
 
 ## 目录结构
 
 ```
 gmail-verification-codes/
 ├── manifest.json            # MV3 清单
-├── background.js            # Service Worker：OAuth + Gmail API + 缓存 + 定时刷新
+├── background.js            # Service Worker：状态聚合 + 缓存 + 定时刷新 + 消息路由
 ├── lib/code-extractor.js    # 验证码提取逻辑（纯 JS，可单测）
+├── lib/gmail.js             # Gmail API 拉取与邮件解析
+├── lib/oauth.js             # Google OAuth（隐式 / PKCE 授权码 + 自动续期）
+├── lib/settings.js          # 设置默认值、消息常量、空缓存工厂
+├── lib/messaging.js         # popup/options 消息发送助手
 ├── popup.html / css / js    # 点击图标弹出的验证码列表
 ├── options.html / css / js  # 设置页（Client ID、搜索范围、刷新间隔）
 ├── icons/                   # 插件图标（scripts/generate-icons.ps1 生成）
@@ -26,6 +31,7 @@ gmail-verification-codes/
     ├── test-extractor.mjs   # 提取逻辑单元测试
     ├── run-smoke-test.ps1   # 一键自动化冒烟测试（启动临时浏览器驱动扩展）
     ├── smoke-test.mjs       # CDP 冒烟测试（弹窗/复制/刷新/设置页/未登录态）
+    ├── cdp.mjs              # 共享 CDP 客户端（调试/测试脚本复用）
     ├── probe-ext.mjs        # 调试辅助：探测已加载扩展
     ├── debug-popup.mjs      # 调试辅助：查看弹窗页面状态
     └── artifacts/           # 冒烟测试截图输出
@@ -54,12 +60,15 @@ gmail-verification-codes/
 5. 回到插件：右键插件图标 → 选项（或点击弹窗右上角 ⚙）→ 粘贴 Client ID → 保存 → 点击「登录 Gmail」完成授权。
 6. 点击插件图标，即可看到最近的验证码；再次点击验证码旁的「复制」即可使用。
 
+> 可选：在设置页填入 OAuth **Client Secret**（Web 应用类型客户端的凭据页可查看），插件会改用
+> 授权码 + PKCE 流程并保存 refresh_token，token 过期后自动续期，无需每小时手动重新授权。
+
 ## 使用说明
 
 - **刷新**：弹窗右上角 ⟳ 按钮；也可在设置页配置自动刷新间隔。
 - **搜索范围**：默认最近 7 天，可在设置页调整为 1~30 天。
 - **演示数据**：未配置 Client ID 时弹窗展示演示数据（可在设置页关闭）。
-- **重新授权**：Google 的 access token 约 1 小时过期，过期后点击「登录 Gmail」重新授权即可。
+- **重新授权**：未填 Client Secret 时 access token 约 1 小时过期，过期后点击「登录 Gmail」重新授权即可；填了 Secret 则自动续期。
 
 ## 已知限制
 

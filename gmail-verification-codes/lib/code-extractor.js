@@ -22,7 +22,7 @@ const WINDOW = 100;
 const SPACED_DIGITS = /\b\d(?:[\s-]\d){3,7}\b/g; // "7 2 9 4 1 8" / "7-2-9-4"
 const PREFIXED = /\b[A-Z]-\d{4,8}\b/g; // "G-847210"
 const PLAIN_DIGITS = /\b\d{4,8}\b/g; // "123456"
-const ALNUM = /\b(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{6,8}\b/g; // "8G2F7K"
+const ALNUM = /\b(?=[A-Za-z0-9]*[A-Za-z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{6,8}\b/g; // "8G2F7K" / "8g2f7k"
 
 function normalizeText(text) {
   return String(text || '')
@@ -36,7 +36,7 @@ function normalizeText(text) {
  * @param {{subject?: string, text?: string, from?: string}} email
  * @returns {Array<{code: string, source: 'subject'|'body', context: string, confidence: 'high'|'medium'|'low', score: number}>}
  */
-export function extractCodes({ subject = '', text = '', from = '' } = {}) {
+export function extractCodes({ subject = '', text = '' } = {}) {
   const results = [];
   const subjectNorm = normalizeText(subject);
   const bodyNorm = normalizeText(text);
@@ -55,13 +55,7 @@ export function extractCodes({ subject = '', text = '', from = '' } = {}) {
     if (uniq.length >= 3) break;
   }
 
-  return uniq.map(({ code, source, context, confidence, score }) => ({
-    code,
-    source,
-    context,
-    confidence,
-    score,
-  }));
+  return uniq;
 }
 
 function scanText(text, source, out) {
@@ -79,7 +73,7 @@ function scanText(text, source, out) {
     re.lastIndex = 0;
     let m;
     while ((m = re.exec(text))) {
-      matches.push({ index: m.index, length: m[0].length, strength: 1 });
+      matches.push({ index: m.index, length: m[0].length, strength: 2 });
     }
   }
 
@@ -94,7 +88,7 @@ function scanText(text, source, out) {
 function collectFromWindow(windowText, kwPos, strength, source, out) {
   const seenLocal = new Set();
 
-  const consider = (code, start, bonus) => {
+  const registerCandidate = (code, start, bonus) => {
     if (seenLocal.has(code)) return;
     seenLocal.add(code);
 
@@ -121,28 +115,28 @@ function collectFromWindow(windowText, kwPos, strength, source, out) {
   let m;
   const spacedRe = new RegExp(SPACED_DIGITS.source, 'g');
   while ((m = spacedRe.exec(windowText))) {
-    consider(m[0].replace(/[\s-]/g, ''), m.index, 1.5);
+    registerCandidate(m[0].replace(/[\s-]/g, ''), m.index, 1.5);
   }
 
   // 前缀型（G-847210）
   const prefixedRe = new RegExp(PREFIXED.source, 'g');
   while ((m = prefixedRe.exec(windowText))) {
-    consider(m[0].replace(/^[A-Z]-/, ''), m.index, 1);
+    registerCandidate(m[0].replace(/^[A-Z]-/, ''), m.index, 1);
   }
 
   // 纯数字
   const plainRe = new RegExp(PLAIN_DIGITS.source, 'g');
   while ((m = plainRe.exec(windowText))) {
     if (strength < 3 && /^(19|20)\d{2}$/.test(m[0])) continue;
-    consider(m[0], m.index, 0);
+    registerCandidate(m[0], m.index, 0);
   }
 
   // 字母数字混合验证码（仅强关键词附近）
   if (strength >= 3) {
     const alnumRe = new RegExp(ALNUM.source, 'g');
     while ((m = alnumRe.exec(windowText))) {
-      if (/^[A-Z]+$/.test(m[0])) continue; // 纯字母单词
-      consider(m[0], m.index, 0.5);
+      if (/^[A-Za-z]+$/.test(m[0])) continue; // 纯字母单词
+      registerCandidate(m[0], m.index, 0.5);
     }
   }
 }

@@ -1,12 +1,11 @@
+import { MSG, NOT_SIGNED_IN } from './lib/settings.js';
+import { send } from './lib/messaging.js';
+
 const listEl = document.getElementById('list');
 const footerEl = document.getElementById('footer');
 const countBadge = document.getElementById('countBadge');
 const refreshBtn = document.getElementById('refreshBtn');
 const optionsBtn = document.getElementById('optionsBtn');
-
-function send(type) {
-  return chrome.runtime.sendMessage({ type });
-}
 
 function relativeTime(ts) {
   const diff = Date.now() - ts;
@@ -44,14 +43,15 @@ function errorBanner(msg) {
 }
 
 function render(state) {
-  countBadge.classList.toggle('hidden', !state.items.length);
-  countBadge.textContent = state.items.reduce((n, it) => n + it.codes.length, 0);
+  countBadge.classList.toggle('hidden', !state.codeCount);
+  countBadge.textContent = state.codeCount;
 
   if (!state.configured && !state.demo) {
     banner(`
       <div class="title">还未配置</div>
-      <p>需要先在设置页填入 Google Cloud 的<br/>OAuth Client ID 才能读取 Gmail。</p>
+      <p>需要配置 Google OAuth 客户端才能读取 Gmail，<br/>具体步骤见设置页。</p>
       <button class="btn" id="goOptionsBtn">前往设置</button>
+      <a class="btn secondary" id="cloudLink" href="https://console.cloud.google.com/apis/credentials" target="_blank">打开凭据页</a>
     `);
     document.getElementById('goOptionsBtn')?.addEventListener('click', () =>
       chrome.runtime.openOptionsPage(),
@@ -64,12 +64,12 @@ function render(state) {
     `);
     document.getElementById('signInBtn')?.addEventListener('click', async () => {
       refreshBtn.classList.add('spinning');
-      const s = await send('signIn');
+      const s = await send(MSG.SIGN_IN);
       if (s?.error) errorBanner(s.error);
       else render(s);
       refreshBtn.classList.remove('spinning');
     });
-  } else if (state.error && state.error !== 'not_signed_in') {
+  } else if (state.error && state.error !== NOT_SIGNED_IN) {
     errorBanner(state.error);
   } else if (!state.items.length) {
     banner(`
@@ -130,7 +130,7 @@ function render(state) {
 
 async function doRefresh() {
   refreshBtn.classList.add('spinning');
-  const state = await send('refresh');
+  const state = await send(MSG.REFRESH);
   refreshBtn.classList.remove('spinning');
   if (state?.error) errorBanner(state.error);
   else render(state);
@@ -139,15 +139,16 @@ async function doRefresh() {
 refreshBtn.addEventListener('click', doRefresh);
 optionsBtn.addEventListener('click', () => chrome.runtime.openOptionsPage());
 
-// 打开弹窗：先取状态；若已登录且缓存过期，则自动刷新
+// 打开弹窗：先取状态；若已登录且缓存过期，则自动刷新（refreshMinutes=0 表示关闭自动刷新）
 (async () => {
-  const state = await send('getState');
+  const state = await send(MSG.GET_STATE);
+  const intervalMin = state.settings.refreshMinutes ?? 5;
   const stale =
-    !state.lastRefresh ||
-    Date.now() - state.lastRefresh > (state.settings.refreshMinutes || 5) * 60_000;
+    intervalMin > 0 &&
+    (!state.lastRefresh || Date.now() - state.lastRefresh > intervalMin * 60_000);
   if (state.configured && state.signedIn && stale) {
     refreshBtn.classList.add('spinning');
-    const s = await send('refresh');
+    const s = await send(MSG.REFRESH);
     refreshBtn.classList.remove('spinning');
     if (s?.error) errorBanner(s.error);
     else render(s);

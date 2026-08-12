@@ -1,151 +1,38 @@
 /**
  * 后台 Service Worker（MV3, ES Module）
- * - OAuth 登录（chrome.identity.launchWebAuthFlow，隐式授权）
- * - 通过 Gmail API 拉取最近邮件并提取验证码
- * - 结果缓存在 chrome.storage.local，支持定时自动刷新
+ * 职责：状态聚合、定时刷新、角标、消息路由（OAuth 见 lib/oauth.js，Gmail 见 lib/gmail.js）
  */
-import { extractCodes } from './lib/code-extractor.js';
+import { MSG, NOT_SIGNED_IN, emptyCache, getSettings } from './lib/settings.js';
+import { ApiAuthError, gmailFetch, messageToItem } from './lib/gmail.js';
+import { clearToken, getToken } from './lib/oauth.js';
 
-const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
-const API_BASE = 'https://www.googleapis.com/gmail/v1/users/me';
-const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const REFRESH_ALARM = 'gmail-code-refresh';
 
-const DEFAULTS = {
-  clientId: '', // 在设置页填入 Google Cloud OAuth Client ID
-  searchDays: 7, // 搜索最近 N 天的邮件
-  maxItems: 15, // 最多展示多少封包含验证码的邮件
-  refreshMinutes: 5, // 自动刷新间隔，0 表示关闭
-  demoMode: true, // 未配置 Client ID 时展示演示数据
-};
+// ---------- 角标 ----------
 
-// ---------- 设置 ----------
-
-async function getSettings() {
-  const { settings } = await chrome.storage.local.get('settings');
-  return { ...DEFAULTS, ...(settings || {}) };
+function updateBadge(items) {
+  const codes = items.reduce((n, it) => n + it.codes.length, 0);
+  chrome.action.setBadgeText({ text: codes ? String(codes) : '' });
+  chrome.action.setBadgeBackgroundColor({ color: '#EA4335' });
 }
 
-async function saveSettings(patch) {
-  const cur = await getSettings();
-  const next = { ...cur, ...patch };
-  await chrome.storage.local.set({ settings: next });
-  return next;
-}
+// ---------- 状态 ----------
 
-// ---------- OAuth ----------
-
-async function getToken(interactive) {
-  const { auth } = await chrome.storage.local.get('auth');
-  if (auth && auth.token && auth.expiresAt > Date.now()) return auth.token;
-
+async function state() {
   const settings = await getSettings();
-  if (!settings.clientId) return null;
-
-  const url =
-    `${AUTH_ENDPOINT}?client_id=${encodeURIComponent(settings.clientId)}` +
-    `&response_type=token&redirect_uri=${encodeURIComponent(chrome.identity.getRedirectURL())}` +
-    `&scope=${encodeURIComponent(GMAIL_SCOPE)}`;
-
-  try {
-    const redirect = await chrome.identity.launchWebAuthFlow({ url, interactive });
-    const hash = new URL(redirect).hash;
-    const token = hash.match(/access_token=([^&]+)/)?.[1];
-    const expiresIn = Number(hash.match(/expires_in=(\d+)/)?.[1] || 3600);
-    if (!token) throw new Error('授权失败：未获取到 access_token');
-    await chrome.storage.local.set({
-      auth: { token, expiresAt: Date.now() + expiresIn * 1000 - 5 * 60 * 1000 },
-    });
-    return token;
-  } catch (e) {
-    if (interactive) {
-      // 附带诊断信息，方便排查 redirect_uri_mismatch 等问题
-      throw new Error(
-        `授权失败：${e.message}（发送的 redirect_uri=${chrome.identity.getRedirectURL()}，client_id=${settings.clientId}）`,
-      );
-    }
-    return null; // 非交互式授权失败（如 token 过期），不打扰用户
-  }
-}
-
-async function clearToken() {
-  await chrome.storage.local.remove('auth');
-}
-
-// ---------- Gmail API ----------
-
-async function gmailFetch(token, path) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (res.status === 401) {
-    await clearToken();
-    throw new Error('登录已过期，请重新授权');
-  }
-  if (!res.ok) {
-    throw new Error(`Gmail API ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  }
-  return res.json();
-}
-
-function decodeBase64Url(b64) {
-  const base64 = b64.replace(/-/g, '+').replace(/_/g, '/');
-  const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-  const bin = atob(padded);
-  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  return new TextDecoder('utf-8').decode(bytes);
-}
-
-function headerValue(headers, name) {
-  const h = (headers || []).find((x) => x.name.toLowerCase() === name.toLowerCase());
-  return h ? h.value : '';
-}
-
-function collectParts(part, out) {
-  if (!part) return;
-  const mime = part.mimeType || '';
-  if (part.body?.data) {
-    if (mime === 'text/plain') out.plain.push(decodeBase64Url(part.body.data));
-    else if (mime === 'text/html') out.html.push(decodeBase64Url(part.body.data));
-  }
-  for (const p of part.parts || []) collectParts(p, out);
-}
-
-function htmlToText(html) {
-  return html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n')
-    .replace(/<\/div>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&#x27;/gi, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function messageToItem(msg) {
-  const payload = msg.payload || {};
-  const subject = headerValue(payload.headers, 'Subject');
-  const from = headerValue(payload.headers, 'From');
-  const parts = { plain: [], html: [] };
-  collectParts(payload, parts);
-  const text = parts.plain.join('\n') || htmlToText(parts.html.join('\n')) || '';
-
-  const codes = extractCodes({ subject, text, from });
-  if (!codes.length) return null;
-
+  const { auth } = await chrome.storage.local.get('auth');
+  const { cache } = await chrome.storage.local.get('cache');
+  const configured = Boolean(settings.clientId);
+  const items = cache?.items || [];
   return {
-    id: msg.id,
-    date: Number(msg.internalDate) || Date.now(),
-    from,
-    subject: subject || '(无主题)',
-    codes: codes.slice(0, 2),
+    configured,
+    signedIn: configured && Boolean(auth?.accessToken && auth.expiresAt > Date.now()),
+    demo: !configured && settings.demoMode,
+    items,
+    codeCount: items.reduce((n, it) => n + it.codes.length, 0),
+    lastRefresh: cache?.lastRefresh || null,
+    error: cache?.error || null,
+    settings,
   };
 }
 
@@ -176,26 +63,16 @@ function makeDemoItems() {
   ];
 }
 
-function updateBadge(items) {
-  const codes = items.reduce((n, it) => n + it.codes.length, 0);
-  chrome.action.setBadgeText({ text: codes ? String(codes) : '' });
-  chrome.action.setBadgeBackgroundColor({ color: '#EA4335' });
-}
-
-async function state() {
-  const settings = await getSettings();
-  const { auth } = await chrome.storage.local.get('auth');
-  const { cache } = await chrome.storage.local.get('cache');
-  const configured = Boolean(settings.clientId);
-  return {
-    configured,
-    signedIn: configured && Boolean(auth?.token && auth.expiresAt > Date.now()),
-    demo: !configured && settings.demoMode,
-    items: cache?.items || [],
-    lastRefresh: cache?.lastRefresh || null,
-    error: cache?.error || null,
-    settings,
-  };
+/** 跨邮件全局去重：同一验证码只保留最新一封（items 需已按日期降序） */
+function dedupeCodesAcrossItems(items) {
+  const seenCodes = new Set();
+  const unique = [];
+  for (const it of items) {
+    const codes = it.codes.filter((c) => !seenCodes.has(c.code));
+    for (const c of codes) seenCodes.add(c.code);
+    if (codes.length) unique.push({ ...it, codes });
+  }
+  return unique;
 }
 
 async function refresh() {
@@ -203,11 +80,11 @@ async function refresh() {
 
   if (!settings.clientId) {
     if (settings.demoMode) {
-      const items = makeDemoItems();
-      await chrome.storage.local.set({ cache: { items, lastRefresh: Date.now(), error: null } });
-      updateBadge(items);
+      // 演示数据只进弹窗，不写工具栏角标（避免误当真实验证码）
+      await chrome.storage.local.set({ cache: { items: makeDemoItems(), lastRefresh: Date.now(), error: null } });
+      updateBadge([]);
     } else {
-      await chrome.storage.local.set({ cache: { items: [], lastRefresh: null, error: null } });
+      await chrome.storage.local.set({ cache: emptyCache() });
       updateBadge([]);
     }
     return state();
@@ -215,7 +92,7 @@ async function refresh() {
 
   const token = await getToken(false);
   if (!token) {
-    await chrome.storage.local.set({ cache: { items: [], lastRefresh: null, error: 'not_signed_in' } });
+    await chrome.storage.local.set({ cache: emptyCache(NOT_SIGNED_IN) });
     updateBadge([]);
     return state();
   }
@@ -233,16 +110,18 @@ async function refresh() {
       const msg = await gmailFetch(token, `/messages/${id}?format=full`);
       const item = messageToItem(msg);
       if (item) items.push(item);
-      if (items.length >= settings.maxItems) break;
+      if (items.length >= settings.maxItems * 2) break;
     }
     items.sort((a, b) => b.date - a.date);
+    const uniqueItems = dedupeCodesAcrossItems(items).slice(0, settings.maxItems);
 
-    await chrome.storage.local.set({ cache: { items, lastRefresh: Date.now(), error: null } });
-    updateBadge(items);
+    await chrome.storage.local.set({ cache: { items: uniqueItems, lastRefresh: Date.now(), error: null } });
+    updateBadge(uniqueItems);
   } catch (e) {
+    if (e instanceof ApiAuthError) await clearToken();
     const { cache } = await chrome.storage.local.get('cache');
     await chrome.storage.local.set({
-      cache: { ...(cache || { items: [], lastRefresh: null }), error: e.message },
+      cache: { ...(cache || emptyCache()), error: e.message },
     });
     updateBadge(cache?.items || []);
   }
@@ -272,26 +151,26 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === REFRESH_ALARM) refresh();
 });
 
-// ---------- 消息路由（popup / options 调用） ----------
+// ---------- 消息路由 ----------
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   (async () => {
     switch (msg?.type) {
-      case 'getState':
+      case MSG.GET_STATE:
         return state();
-      case 'refresh':
+      case MSG.REFRESH:
         return refresh();
-      case 'signIn': {
+      case MSG.SIGN_IN: {
         await getToken(true);
         return refresh();
       }
-      case 'signOut': {
+      case MSG.SIGN_OUT: {
         await clearToken();
-        await chrome.storage.local.set({ cache: { items: [], lastRefresh: null, error: null } });
+        await chrome.storage.local.set({ cache: emptyCache() });
         updateBadge([]);
         return state();
       }
-      case 'settingsChanged':
+      case MSG.SETTINGS_CHANGED:
         await setupAlarm();
         return refresh();
       default:

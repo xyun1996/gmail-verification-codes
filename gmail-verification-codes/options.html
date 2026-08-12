@@ -22,6 +22,11 @@
           OAuth Client ID
           <input type="text" id="clientId" placeholder="xxxxxxxx.apps.googleusercontent.com" />
         </label>
+        <label>
+          OAuth Client Secret（可选）
+          <input type="password" id="clientSecret" placeholder="GOCSPX-..." autocomplete="off" />
+        </label>
+        <p class="hint">填入后插件会使用授权码 + PKCE 流程获取 refresh_token，token 过期自动续期，无需每小时重新授权；留空则使用简化流程（约 1 小时过期，需手动重新登录）。</p>
         <p class="hint" id="storedId">存储中已保存的 Client ID：-</p>
         <div class="row">
           <button class="btn" id="saveBtn">保存设置</button>
@@ -85,6 +90,6 @@
         </p>
       </section>
     </div>
-    <script src="options.js"></script>
+    <script type="module" src="options.js"></script>
   </body>
 </html>

@@ -75,6 +75,31 @@ const cases = [
     expect: ['123456'],
     expectSources: ['subject'],
   },
+  {
+    name: '小写字母数字混合验证码',
+    input: {
+      subject: 'Acme login',
+      text: 'Your verification code is 8g2f7k.',
+    },
+    expect: ['8g2f7k'],
+  },
+  {
+    name: '弱关键词 + 紧邻 4 位数字（应保留为 medium）',
+    input: {
+      subject: 'Acme',
+      text: 'Your code: 1234',
+    },
+    expect: ['1234'],
+  },
+  {
+    name: '弱关键词远距离命中为 low（背景层会过滤）',
+    input: {
+      subject: 'Acme',
+      text: `1234 ${'x'.repeat(94)} code`,
+    },
+    expect: ['1234'],
+    expectLow: true,
+  },
 ];
 
 let failed = 0;
@@ -91,8 +116,8 @@ for (const c of cases) {
       );
     }
     // 置信度检查：第一候选不应是 low
-    if (got.length && c.expectConfidenceHigh) {
-      assert.equal(got[0].confidence, 'high');
+    if (c.expectLow) {
+      assert.equal(got[0].confidence, 'low');
     }
     console.log(`✓ ${c.name}`);
   } catch (e) {

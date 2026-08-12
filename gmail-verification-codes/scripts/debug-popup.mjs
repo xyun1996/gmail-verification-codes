@@ -2,54 +2,25 @@
  * 调试辅助：打开扩展弹窗页并打印其状态。
  * 用法：node scripts/debug-popup.mjs <port> <extId>
  */
+import { CDP, jget, sleep } from './cdp.mjs';
+
 const PORT = process.argv[2] || '9360';
 const EXT_ID = process.argv[3];
 const BASE = `http://127.0.0.1:${PORT}`;
 
-const jget = async (p) => (await fetch(BASE + p)).json();
-
-async function connect(url) {
-  const ws = new WebSocket(url);
-  await new Promise((res, rej) => {
-    ws.onopen = res;
-    ws.onerror = () => rej(new Error(`ws 连接失败: ${url}`));
-  });
-  let id = 0;
-  const pending = new Map();
-  const events = [];
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.id && pending.has(m.id)) {
-      const p = pending.get(m.id);
-      pending.delete(m.id);
-      m.error ? p.rej(new Error(m.error.message)) : p.res(m.result);
-    } else if (m.method === 'Runtime.exceptionThrown') {
-      events.push(`exception: ${JSON.stringify(m.params).slice(0, 400)}`);
-    } else if (m.method === 'Runtime.consoleAPICalled') {
-      events.push(`console.${m.params.type}: ${JSON.stringify(m.params.args).slice(0, 300)}`);
-    }
-  };
-  const send = (method, params = {}) => {
-    const i = ++id;
-    ws.send(JSON.stringify({ id: i, method, params }));
-    return new Promise((res, rej) => pending.set(i, { res, rej }));
-  };
-  return { ws, send, events };
-}
-
-const ver = await jget('/json/version');
-const browser = await connect(ver.webSocketDebuggerUrl);
+const ver = await jget(BASE, '/json/version');
+const browser = await CDP.connect(ver.webSocketDebuggerUrl, 'browser');
 const { targetId } = await browser.send('Target.createTarget', {
   url: `chrome-extension://${EXT_ID}/popup.html`,
 });
-await new Promise((r) => setTimeout(r, 2500));
+await sleep(2500);
 
-const targets = await jget('/json/list');
+const targets = await jget(BASE, '/json/list');
 const t = targets.find((x) => x.id === targetId);
 if (!t) {
   console.error('未找到弹窗 target');
 } else {
-  const page = await connect(t.webSocketDebuggerUrl);
+  const page = await CDP.connect(t.webSocketDebuggerUrl, 'popup');
   await page.send('Runtime.enable');
   const r = await page.send('Runtime.evaluate', {
     expression: `({
@@ -70,4 +41,4 @@ if (!t) {
   page.ws.close();
 }
 browser.ws.close();
-await new Promise((r) => setTimeout(r, 200));
+await sleep(200);
