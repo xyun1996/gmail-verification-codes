@@ -1,5 +1,10 @@
 # Gmail 验证码助手（Chrome 扩展）
 
+[![CI](https://github.com/xyun1996/gmail-verification-codes/actions/workflows/ci.yml/badge.svg)](https://github.com/xyun1996/gmail-verification-codes/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![English](https://img.shields.io/badge/readme-English-blue.svg)](README.en.md)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome-扩展-4285F4.svg)](https://chromewebstore.google.com)
+
 点击工具栏插件图标，即可查看最近的 Gmail 验证码，一键复制。**只读**访问你的 Gmail，不会修改、删除任何邮件。
 
 ## 功能

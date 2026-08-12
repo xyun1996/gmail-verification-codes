@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 单元测试（验证码提取逻辑）
+        run: node scripts/test-extractor.mjs
+
+      - name: manifest.json 校验
+        run: node -e "const m=require('./manifest.json'); if(m.manifest_version!==3) { console.error('manifest_version 必须为 3'); process.exit(1); } console.log('manifest OK:', m.name, m.version)"
+
+      - name: JS 语法检查（ESM）
+        run: |
+          for f in background.js popup.js options.js lib/*.js; do
+            node --input-type=module --check < "$f" || exit 1
+          done
